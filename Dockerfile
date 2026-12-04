@@ -2,7 +2,7 @@ FROM ubuntu:22.04
 
 ENV DEBIAN_FRONTEND=noninteractive
 
-RUN apt-get update && apt-get install -y \
+RUN apt-get update && apt-get install -y --no-install-recommends \
     git \
     python3 \
     cmake \
@@ -25,13 +25,15 @@ RUN git clone --branch v1.2.0 https://github.com/redis/hiredis.git /opt/hiredis 
     ldconfig
 
 ENV PICO_SDK_PATH=/opt/pico-sdk
-RUN git clone https://github.com/raspberrypi/pico-sdk.git $PICO_SDK_PATH && \
-    cd $PICO_SDK_PATH && git submodule update --init
+RUN git clone --depth 1 --branch 2.2.0 \
+        https://github.com/raspberrypi/pico-sdk.git $PICO_SDK_PATH && \
+    git -C $PICO_SDK_PATH submodule update --init --depth 1
 
 
 ENV PICO_EXTRAS_PATH=/opt/pico-extras
-RUN git clone https://github.com/raspberrypi/pico-extras.git $PICO_EXTRAS_PATH && \
-    cd $PICO_EXTRAS_PATH && git submodule update --init
+RUN git clone --depth 1 --branch sdk-2.2.0 \
+        https://github.com/raspberrypi/pico-extras.git $PICO_EXTRAS_PATH && \
+    git -C $PICO_EXTRAS_PATH submodule update --init --depth 1
 
 
 WORKDIR /workspace
