@@ -1,158 +1,148 @@
 #!/bin/bash
-set -e
-PICOTOOL="${6:-picotool}"
+set -euo pipefail
 
-BOOTLOADER_OFFSET=$(($1 - 0x10000000))
-SLOT0_OFFSET=$(($2 - 0x10000000))
-SLOT1_OFFSET=$(($3 - 0x10000000))
-SLOT2_OFFSET=$(($4 - 0x10000000))
-CRC_SEED=$(($5))
+TEMP_FILES=()
 
-printf "CRC_SEED equal to 0x%x\n" ${CRC_SEED}
+cleanup() {
+    if [ ${#TEMP_FILES[@]} -gt 0 ]; then
+        rm -f -- "${TEMP_FILES[@]}"
+    fi
+}
+trap cleanup EXIT
 
-# Input BIN files
-BOOTLOADER_BIN="bootloader/bootloader.bin"
-SLOT0_BIN="waterer/watering_slot0.bin"
-SLOT1_BIN="waterer/watering_slot1.bin"
-SLOT2_BIN="waterer/watering_slot2.bin"
+file_size() {
+    wc -c < "$1" | tr -d ' '
+}
 
-# Output files
-COMBINED_BIN="combined.bin"
-COMBINED_UF2="combined.uf2"
-
-# Flash size (2MB for Pico W)
-FLASH_SIZE=$((2 * 1024 * 1024))
-
-# Slot size (512KB each)
-SLOT_SIZE=$((512*1024))
-
-echo "=== Combining BIN files into single UF2 ==="
-
-# Create empty flash image
-echo "Creating empty flash image of ${FLASH_SIZE} bytes..."
-dd if=/dev/zero of=${COMBINED_BIN} bs=1 count=${FLASH_SIZE} status=none
-
-calculate_crc32_python() {
+calculate_checksum32_python() {
     local bin_file=$1
-    python3 -c "
-import sys
+
+    python3 - "$bin_file" "$CRC_SEED" <<'PY'
 import struct
+import sys
+
 
 def swap32(value):
-    return struct.unpack('<I', struct.pack('>I', value))[0]
+    return struct.unpack("<I", struct.pack(">I", value))[0]
 
-def calculate_crc32_ieee8023(data):
-    '''Calculate CRC32 using IEEE 802.3 polynomial'''
-    crc = ${CRC_SEED}
 
-    for value in data:
-      crc += value
+def checksum32(data, seed):
+    return swap32((seed + sum(data)) & 0xFFFFFFFF)
 
-      crc &= 0xFFFFFFFF
 
-    return swap32(crc & 0xFFFFFFFF)
+with open(sys.argv[1], "rb") as source:
+    value = checksum32(source.read(), int(sys.argv[2]))
 
-# Read file
-with open('$bin_file', 'rb') as f:
-    data = f.read()
-
-# Calculate CRC32
-crc = calculate_crc32_ieee8023(data)
-print(f'{crc:08x}')
-"
+print(f"{value:08x}")
+PY
 }
 
-calculate_and_append_crc() {
+calculate_and_append_checksum() {
     local bin_file=$1
-    local slot_name=$2
+    local output_file=$2
+    local original_size
+    local checksum_value
 
-    # Get original size
-    local original_size=$(stat -c%s ${bin_file})
-
-    # Check if slot is empty or too small
-    if [ ${original_size} -eq 0 ]; then
-        echo "  Warning: ${slot_name} is empty, skipping CRC calculation"
-        echo ${bin_file}
-        return
+    original_size=$(file_size "$bin_file")
+    if [ "$original_size" -gt $((SLOT_SIZE - 4)) ]; then
+        echo "  Error: image is too large for slot (${original_size} > $((SLOT_SIZE - 4)))" >&2
+        return 1
     fi
 
-    if [ ${original_size} -gt $((SLOT_SIZE - 4)) ]; then
-        echo "  Error: ${slot_name} is too large for slot (${original_size} > $((SLOT_SIZE - 4)))" 1>&2
-        exit 1
-    fi
+    checksum_value=$(calculate_checksum32_python "$bin_file")
+    cp -- "$bin_file" "$output_file"
+    truncate -s $((SLOT_SIZE - 4)) "$output_file"
 
-    # Create temporary file with slot data
-    local temp_file=$(mktemp)
+    python3 - "$output_file" "$checksum_value" <<'PY'
+import sys
 
-    # Copy original data
-    dd if=${bin_file} of=${temp_file} bs=1 count=${original_size} status=none
-
-    # Calculate CRC32 of the original data
-    crc_value=$(calculate_crc32_python ${temp_file})
-
-    # Pad the rest of the slot with zeros if needed
-    local current_size=$((original_size))
-    if [ ${current_size} -lt ${SLOT_SIZE} ]; then
-        local padding_size=$((SLOT_SIZE - current_size - 4))
-        dd if=/dev/zero of=${temp_file} bs=1 seek=${current_size} count=${padding_size} conv=notrunc status=none
-    fi
-
-    # Append CRC32 bytes to the end of slot
-    python3 -c "
-with open('${temp_file}', 'ab') as myfile:
-    myfile.write(bytearray.fromhex('${crc_value}'))
-"
-
-    echo "${temp_file}"
+with open(sys.argv[1], "ab") as output:
+    output.write(bytearray.fromhex(sys.argv[2]))
+PY
 }
 
-# Function to extract binary from BIN, add CRC32 and place at offset
-extract_and_place_with_crc() {
+write_at_offset() {
+    local input_file=$1
+    local offset=$2
+
+    dd if="$input_file" of="$COMBINED_BIN" bs=4096 seek="$offset" \
+        oflag=seek_bytes conv=notrunc status=none
+}
+
+extract_and_place_with_checksum() {
     local bin_file=$1
     local offset=$2
     local name=$3
+    local original_size
+    local checksum_file
 
     echo "Processing ${name} at offset ${offset}..."
+    original_size=$(file_size "$bin_file")
+    printf "  Original size: %x bytes\n" "$original_size"
 
-    local original_size=$(stat -c%s ${bin_file})
-    printf "  Original size: %x bytes\n" ${original_size}
+    if [ "$original_size" -eq 0 ]; then
+        echo "  Warning: ${name} is empty, skipping checksum calculation" >&2
+        return 0
+    fi
 
-    # Calculate CRC32 and append to slot
-    crc_file=$(calculate_and_append_crc "${bin_file}" "${name}")
-
-    # Place at offset (convert hex to decimal for dd)
-    local offset_dec=$(printf "%d" ${offset})
-    dd if="${crc_file}" of="${COMBINED_BIN}" bs=1 seek="${offset_dec}" conv=notrunc status=none
-
-    mv ${crc_file} ./${name}_${offset}.crc
+    checksum_file=$(mktemp)
+    TEMP_FILES+=("$checksum_file")
+    calculate_and_append_checksum "$bin_file" "$checksum_file"
+    write_at_offset "$checksum_file" "$offset"
+    rm -f -- "$checksum_file"
 }
 
-# Special function for bootloader (no CRC needed)
 extract_and_place() {
     local bin_file=$1
     local offset=$2
     local name=$3
+    local size
 
     echo "Processing ${name} at offset ${offset}..."
-    local size=$(stat -c%s ${bin_file})
-    printf "  Size: %x bytes\n" ${size}
-
-    local offset_dec=$(printf "%d" ${offset})
-    dd if=${bin_file} of=${COMBINED_BIN} bs=1 seek=${offset_dec} conv=notrunc status=none
+    size=$(file_size "$bin_file")
+    printf "  Size: %x bytes\n" "$size"
+    write_at_offset "$bin_file" "$offset"
 }
 
-# Process bootloader (no CRC)
-extract_and_place ${BOOTLOADER_BIN} ${BOOTLOADER_OFFSET} "bootloader"
+main() {
+    if [ "$#" -lt 5 ]; then
+        echo "Usage: $0 BOOTLOADER_ADDR SLOT0_ADDR SLOT1_ADDR SLOT2_ADDR CHECKSUM_SEED [PICOTOOL]" >&2
+        return 64
+    fi
 
-# Process application slots with RC32
-extract_and_place_with_crc ${SLOT0_BIN} ${SLOT0_OFFSET} "slot0"
-extract_and_place_with_crc ${SLOT1_BIN} ${SLOT1_OFFSET} "slot1"
-extract_and_place_with_crc ${SLOT2_BIN} ${SLOT2_OFFSET} "slot2"
+    local picotool=${6:-picotool}
+    local bootloader_offset=$(( $1 - 0x10000000 ))
+    local slot0_offset=$(( $2 - 0x10000000 ))
+    local slot1_offset=$(( $3 - 0x10000000 ))
+    local slot2_offset=$(( $4 - 0x10000000 ))
 
-# Convert to UF2 using picotool
-echo "Converting to UF2..."
-"$PICOTOOL" uf2 convert ${COMBINED_BIN} ${COMBINED_UF2}
+    CRC_SEED=$(( $5 ))
+    COMBINED_BIN=combined.bin
+    local combined_uf2=combined.uf2
+    local flash_size=$((2 * 1024 * 1024))
+    SLOT_SIZE=$((512 * 1024))
 
-# Get file info
-echo -e "\n=== Combined UF2 Info ==="
-"$PICOTOOL" info ${COMBINED_UF2}
+    local bootloader_bin=bootloader/bootloader.bin
+    local slot0_bin=waterer/watering_slot0.bin
+    local slot1_bin=waterer/watering_slot1.bin
+    local slot2_bin=waterer/watering_slot2.bin
+
+    printf "CHECKSUM_SEED equal to 0x%x\n" "$CRC_SEED"
+    echo "=== Combining BIN files into single UF2 ==="
+    echo "Creating empty flash image of ${flash_size} bytes..."
+    truncate -s "$flash_size" "$COMBINED_BIN"
+
+    extract_and_place "$bootloader_bin" "$bootloader_offset" bootloader
+    extract_and_place_with_checksum "$slot0_bin" "$slot0_offset" slot0
+    extract_and_place_with_checksum "$slot1_bin" "$slot1_offset" slot1
+    extract_and_place_with_checksum "$slot2_bin" "$slot2_offset" slot2
+
+    echo "Converting to UF2..."
+    "$picotool" uf2 convert "$COMBINED_BIN" "$combined_uf2"
+    printf "\n=== Combined UF2 Info ===\n"
+    "$picotool" info "$combined_uf2"
+}
+
+if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
+    main "$@"
+fi
