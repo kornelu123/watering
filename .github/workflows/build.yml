@@ -7,6 +7,17 @@ on:
     branches: ["master"]
 
 jobs:
+  test-bootloader:
+    name: Test Bootloader
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Run bootloader tests
+        run: pico-client/bootloader/tests/run.sh
+
   test-displayer:
     name: Test Displayer Renderer
     runs-on: ubuntu-latest
