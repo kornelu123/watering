@@ -189,7 +189,7 @@ set_name_handle(packet_t *in_packet, packet_t *out_packet, uint16_t *out_len)
   memcpy(&cpy, &shared, sizeof(hal_config_t));
 
   if (in_packet->header.length > MAX_NAME_LEN) {
-    return -1;
+    return ACK_LEN_ERR;
   }
 
   strncpy(cpy.name, in_packet->data.set_name.name, MAX_NAME_LEN);
@@ -206,6 +206,10 @@ set_name_handle(packet_t *in_packet, packet_t *out_packet, uint16_t *out_len)
 uint8_t
 get_info_handle(packet_t *in_packet, packet_t *out_packet, uint16_t *out_len)
 {
+  if (in_packet->header.length != 0) {
+    return ACK_LEN_ERR;
+  }
+
   char *last = strncpy(out_packet->data.get_info.name, shared.name, MAX_NAME_LEN);
 
   if (last == NULL) {
@@ -225,6 +229,10 @@ get_info_handle(packet_t *in_packet, packet_t *out_packet, uint16_t *out_len)
 uint8_t
 get_watering_ctx(packet_t *in_packet, packet_t *out_packet, uint16_t *out_len)
 {
+  if (in_packet->header.length != 0) {
+    return ACK_LEN_ERR;
+  }
+
   out_packet->data.get_ctx.water_lvl = 0xA5;
   out_packet->data.get_ctx.battery_lvl = 0xA5;
   out_packet->data.get_ctx.moisture_lvl = get_moist_lvl();
@@ -239,9 +247,13 @@ get_watering_ctx(packet_t *in_packet, packet_t *out_packet, uint16_t *out_len)
 uint8_t
 trigger_water(packet_t *in_packet, packet_t *out_packet, uint16_t *out_len)
 {
+  if (in_packet->header.length != sizeof(trigger_water_ctx_t)) {
+    return ACK_LEN_ERR;
+  }
+
   uint32_t time_ms = in_packet->data.trigger_water.time_ms;
 
-  if (time_ms == -1)
+  if (time_ms == UINT32_MAX)
   {
     return ACK_PARAM_ERR;
   }
@@ -256,9 +268,13 @@ trigger_water(packet_t *in_packet, packet_t *out_packet, uint16_t *out_len)
 uint8_t
 set_watering_time_cmd(packet_t *in_packet, packet_t *out_packet, uint16_t *out_len)
 {
+  if (in_packet->header.length != sizeof(set_watering_time_t)) {
+    return ACK_LEN_ERR;
+  }
+
   uint32_t time_ms = in_packet->data.set_water.time_ms;
 
-  if (time_ms == -1)
+  if (time_ms == UINT32_MAX)
   {
     return ACK_PARAM_ERR;
   }
@@ -273,14 +289,13 @@ set_watering_time_cmd(packet_t *in_packet, packet_t *out_packet, uint16_t *out_l
 uint8_t
 set_water_thresh_cmd(packet_t *in_packet, packet_t *out_packet, uint16_t *out_len)
 {
-  uint32_t time_ms = in_packet->data.set_water.time_ms;
-
-  if (time_ms == -1)
-  {
-    return ACK_PARAM_ERR;
+  if (in_packet->header.length != sizeof(set_watering_threshold_t)) {
+    return ACK_LEN_ERR;
   }
 
-  set_moist_thresh(time_ms);
+  uint16_t threshold = in_packet->data.set_thresh.threshold;
+
+  set_moist_thresh(threshold);
 
   *out_len = 0;
 
