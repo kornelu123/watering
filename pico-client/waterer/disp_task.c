@@ -5,11 +5,6 @@
 
 #define UPDATE_COUNT 5
 #define SCREEN_DELTA_MS 1000
-#define UPDATE_COUNT 5
-
-#define SCREEN_DELTA_MS 1000
-
-const char *pico_name;
 
 static uint8_t update_count = 0;
 
@@ -36,7 +31,8 @@ disp_task(void)
   } else if (time_s < 3600) {
     snprintf(text, 16, "0000:%02u:%02u", time_s/60, time_s%60);
   } else {
-    snprintf(text, 16, "%04u:%02u:%02u", time_s/3600, (time_s%3600), time_s%60);
+    snprintf(text, 16, "%04u:%02u:%02u", time_s/3600,
+             (time_s%3600)/60, time_s%60);
   }
 
   uint8_t id_bytes[8];
