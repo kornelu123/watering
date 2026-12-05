@@ -18,6 +18,17 @@ jobs:
       - name: Run displayer renderer tests
         run: pico-client/displayer/tests/run.sh
 
+  test-waterer-display:
+    name: Test Waterer Display
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Run waterer display tests
+        run: pico-client/waterer/tests/run.sh
+
   build-docker:
     name: Build and Save Docker Image
     runs-on: ubuntu-latest

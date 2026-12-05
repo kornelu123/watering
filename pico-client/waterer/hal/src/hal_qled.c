@@ -107,6 +107,9 @@ get_font_index(uint8_t ch)
   else if (ch >= '0' && ch <='9') {
     return  ch - '0' + 27;
   }
+  else if (ch == ':') {
+    return 37;
+  }
   else return  0; // Not got that char so space.
 }
 
@@ -163,7 +166,8 @@ hal_qled_set_string(const char *text, const uint8_t column)
 {
   assert(column <= 3);
 
-  memcpy(&(text_buf[column]), text, 16);
+  memset(text_buf[column], 0, sizeof(text_buf[column]));
+  strncpy(text_buf[column], text, DISPLAY_WIDTH / 8);
 }
 
 void
