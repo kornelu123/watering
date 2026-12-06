@@ -39,6 +39,7 @@ add_executable(${PROJECT_NAME}
   controller.c
   creators.c
   cloud.c
+  telemetry.c
   ${CMAKE_SOURCE_DIR}/../common/helpers.c
 )
 
