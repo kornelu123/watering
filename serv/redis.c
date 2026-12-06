@@ -1,4 +1,5 @@
 #include <string.h>
+#include <stdlib.h>
 
 #include <hiredis/hiredis.h>
 #include <cjson/cJSON.h>
@@ -7,6 +8,7 @@
 #include "serv.h"
 #include "cloud.h"
 #include "logger.h"
+#include "redis_target.h"
 
 typedef struct redis_cmd {
   const char *cmd_string;
@@ -144,12 +146,10 @@ parse_json(const char *json)
     log_info("Got device_id \"%s\"\n", device_id->valuestring);
     uint64_t did = strtoull(device_id->valuestring, NULL, 16);
 
-    for (int i=0; i<pico_count; i++)
+    pico_ctx_t *pico_ctx = find_pico_by_id(pico_ctxs, pico_count, did);
+    if (pico_ctx != NULL)
     {
-      if (pico_ctxs[i].pico_id == did)
-      {
-        parse_cmd(&pico_ctxs[0], cmd, data);
-      }
+      parse_cmd(pico_ctx, cmd, data);
     }
   }
 }

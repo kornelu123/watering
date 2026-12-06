@@ -18,6 +18,17 @@ jobs:
       - name: Run displayer renderer tests
         run: pico-client/displayer/tests/run.sh
 
+  test-server:
+    name: Test Server Command Routing
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Run server command routing tests
+        run: serv/tests/run.sh
+
   build-docker:
     name: Build and Save Docker Image
     runs-on: ubuntu-latest
