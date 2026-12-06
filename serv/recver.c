@@ -1,4 +1,5 @@
 #include <pthread.h>
+#include <inttypes.h>
 #include <stdio.h>
 
 #include "cloud.h"
@@ -40,7 +41,7 @@ dispatch(packet_t *packet, int client_fd, uint32_t size)
   }
 
   if (packet->header.length != size - sizeof(header_t)) {
-    log_warn("Size is equal to : %d, expected : %d\n",
+    log_warn("Size is equal to : %u, expected : %zu\n",
             packet->header.length, size - sizeof(header_t));
     return;
   }
@@ -153,8 +154,8 @@ get_info_handle(packet_t *in_packet, pico_ctx_t *pico_ctx)
   pico_ctx->role = info_pack->role;
   pico_ctx->ip   = info_pack->ip;
 
-  log_info("Got %s name from ID:%08X%08X\n", 
-      pico_ctx->pico_name, pico_ctx->pico_id >> 32, pico_ctx->pico_id);
+  log_info("Got %s name from ID:%016" PRIX64 "\n",
+      (const char *)pico_ctx->pico_name, pico_ctx->pico_id);
 
   return 0;
 }
