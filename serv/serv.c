@@ -43,17 +43,20 @@ void send_packet(pico_ctx_t *pico_ctx)
          MSG_CONFIRM);
 }
 
-void add_to_ctxs(const int fd)
+int add_to_ctxs(const int fd)
 {
-    pico_ctxs = (pico_ctx_t *)realloc(pico_ctxs, sizeof(pico_ctx_t)*(pico_count + 1));
+    pico_ctx_t *new_ctxs = realloc(pico_ctxs, sizeof(*pico_ctxs) * (pico_count + 1));
+    if (new_ctxs == NULL) {
+        log_err("Failed to allocate context for socket %d\n", fd);
+        return -1;
+    }
+    pico_ctxs = new_ctxs;
 
+    memset(&pico_ctxs[pico_count], 0, sizeof(pico_ctxs[pico_count]));
     pico_ctxs[pico_count].fd = fd;
-    pico_ctxs[pico_count].last_msg_id = 0;
     pico_ctxs[pico_count].cur_slot_id = 0xFF;
     pico_ctxs[pico_count].intern_state = INIT;
-    pico_ctxs[pico_count].recv_len = 0;
     pico_ctxs[pico_count].role = ROLE_UNKNOWN;
-    memset(pico_ctxs[pico_count].recv_buf, 0, MAX_DATA_LEN);
 
     struct timespec ts;
     clock_gettime(CLOCK_REALTIME, &ts);
@@ -61,8 +64,9 @@ void add_to_ctxs(const int fd)
 
     pthread_mutex_init(&pico_ctxs[pico_count].pico_mut, NULL);
 
-    wakeup_controller();
     pico_count++;
+    wakeup_controller();
+    return 0;
 }
 
 int del_from_ctxs(const int fd)
@@ -124,17 +128,20 @@ int get_listener_socket(void)
     return listener;
 }
 
-void add_to_pfds(struct pollfd *pfds[], int newfd, int *fd_count, int *fd_size)
+int add_to_pfds(struct pollfd *pfds[], int newfd, int *fd_count, int *fd_size)
 {
     if (*fd_count == *fd_size) {
         *fd_size *= 2;
         *pfds = realloc(*pfds, sizeof(**pfds) * (*fd_size));
     }
+    if (add_to_ctxs(newfd) != 0) {
+        return -1;
+    }
     (*pfds)[*fd_count].fd = newfd;
     (*pfds)[*fd_count].events = POLLIN;
-    add_to_ctxs(newfd);
     (*fd_count)++;
     wakeup_controller();
+    return 0;
 }
 
 void del_from_pfds(struct pollfd pfds[], int i, int *fd_count)
@@ -222,12 +229,15 @@ void *serv_main(void *ptr)
                     if (newfd == -1) {
                         perror("accept");
                     } else {
-                        add_to_pfds(&pfds, newfd, &fd_count, &fd_size);
-                        log_info("New connection from %s on socket %d\n",
-                                 inet_ntop(remoteaddr.ss_family,
-                                           get_in_addr((struct sockaddr*)&remoteaddr),
-                                           remoteIP, INET6_ADDRSTRLEN),
-                                 newfd);
+                        if (add_to_pfds(&pfds, newfd, &fd_count, &fd_size) != 0) {
+                            close(newfd);
+                        } else {
+                            log_info("New connection from %s on socket %d\n",
+                                     inet_ntop(remoteaddr.ss_family,
+                                               get_in_addr((struct sockaddr*)&remoteaddr),
+                                               remoteIP, INET6_ADDRSTRLEN),
+                                     newfd);
+                        }
                     }
                 } else {
                     int sender_fd = pfds[i].fd;
