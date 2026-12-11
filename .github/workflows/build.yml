@@ -7,6 +7,17 @@ on:
     branches: ["master"]
 
 jobs:
+  test-server-receive:
+    name: Test Server Receive Path
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Run server receive tests
+        run: serv/tests/run.sh
+
   test-displayer:
     name: Test Displayer Renderer
     runs-on: ubuntu-latest

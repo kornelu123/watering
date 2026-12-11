@@ -152,6 +152,11 @@ static int try_extract_packet(pico_ctx_t *ctx)
 
     while (offset + sizeof(header_t) <= ctx->recv_len) {
         header_t *hdr = (header_t *)(ctx->recv_buf + offset);
+
+        if (hdr->length > MAX_DATA_LEN) {
+            return -1;
+        }
+
         size_t total_needed = sizeof(header_t) + hdr->length;
 
         if (offset + total_needed > ctx->recv_len) {
@@ -183,6 +188,24 @@ static int try_extract_packet(pico_ctx_t *ctx)
     }
 
     return packets_parsed;
+}
+
+static int receive_packets(pico_ctx_t *ctx)
+{
+    size_t available = sizeof(ctx->recv_buf) - ctx->recv_len;
+    ssize_t nbytes;
+
+    if (available == 0) {
+        return -2;
+    }
+
+    nbytes = recv(ctx->fd, ctx->recv_buf + ctx->recv_len, available, 0);
+    if (nbytes <= 0) {
+        return -2;
+    }
+
+    ctx->recv_len += (size_t)nbytes;
+    return try_extract_packet(ctx);
 }
 
 void *serv_main(void *ptr)
@@ -244,28 +267,17 @@ void *serv_main(void *ptr)
                         continue;
                     }
 
-                    uint8_t tmp[4096];
-                    int nbytes = recv(sender_fd, tmp, sizeof(tmp), 0);
+                    int extracted = receive_packets(ctx);
 
-                    if (nbytes <= 0) {
-                        if (nbytes == 0) {
-                            log_info("Socket %d hung up\n", sender_fd);
+                    if (extracted < 0) {
+                        if (extracted == -1) {
+                            log_err("Invalid packet length from fd %d\n", sender_fd);
                         } else {
-                            perror("recv");
+                            log_info("Socket %d hung up or receive failed\n", sender_fd);
                         }
                         close(sender_fd);
                         del_from_pfds(pfds, i, &fd_count);
                     } else {
-                        if (ctx->recv_len + nbytes > MAX_DATA_LEN) {
-                            log_err("Receive buffer overflow for fd %d\n", sender_fd);
-                            close(sender_fd);
-                            del_from_pfds(pfds, i, &fd_count);
-                            continue;
-                        }
-                        memcpy(ctx->recv_buf + ctx->recv_len, tmp, nbytes);
-                        ctx->recv_len += nbytes;
-
-                        int extracted = try_extract_packet(ctx);
                         if (extracted > 0) {
                             log_info("Extracted %d complete packet(s)\n", extracted);
                         }
