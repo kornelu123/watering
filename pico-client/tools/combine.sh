@@ -16,25 +16,8 @@ file_size() {
 
 calculate_checksum32_python() {
     local bin_file=$1
-
-    python3 - "$bin_file" "$CRC_SEED" <<'PY'
-import struct
-import sys
-
-
-def swap32(value):
-    return struct.unpack("<I", struct.pack(">I", value))[0]
-
-
-def checksum32(data, seed):
-    return swap32((seed + sum(data)) & 0xFFFFFFFF)
-
-
-with open(sys.argv[1], "rb") as source:
-    value = checksum32(source.read(), int(sys.argv[2]))
-
-print(f"{value:08x}")
-PY
+    python3 "$(dirname -- "${BASH_SOURCE[0]}")/combine_checksum.py" checksum \
+        "$bin_file" "$CRC_SEED"
 }
 
 calculate_and_append_checksum() {
@@ -53,12 +36,8 @@ calculate_and_append_checksum() {
     cp -- "$bin_file" "$output_file"
     truncate -s $((SLOT_SIZE - 4)) "$output_file"
 
-    python3 - "$output_file" "$checksum_value" <<'PY'
-import sys
-
-with open(sys.argv[1], "ab") as output:
-    output.write(bytearray.fromhex(sys.argv[2]))
-PY
+    python3 "$(dirname -- "${BASH_SOURCE[0]}")/combine_checksum.py" append \
+        "$output_file" "$checksum_value"
 }
 
 write_at_offset() {
