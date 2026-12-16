@@ -1,4 +1,3 @@
-#include <assert.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -36,17 +35,16 @@ void hal_bootloader_tight_loop(void) {}
 #undef main
 
 int
-main(void)
+running_slot_index(uint8_t slot_id)
 {
-  for (running_slot_id = 0; running_slot_id < 3; ++running_slot_id) {
-    assert(get_running_slot() == slots[running_slot_id]);
+  running_slot_id = slot_id;
+  watering_slot_t *running_slot = get_running_slot();
+
+  for (int i = 0; i < 3; ++i) {
+    if (running_slot == slots[i]) {
+      return i;
+    }
   }
 
-  running_slot_id = 3;
-  assert(get_running_slot() == slots[0]);
-
-  running_slot_id = UINT8_MAX;
-  assert(get_running_slot() == slots[0]);
-
-  return 0;
+  return -1;
 }
