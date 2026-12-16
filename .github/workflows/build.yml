@@ -18,6 +18,23 @@ jobs:
       - name: Run displayer renderer tests
         run: pico-client/displayer/tests/run.sh
 
+  test-waterer-display:
+    name: Test Waterer Display
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install GoogleTest
+        run: sudo apt-get update && sudo apt-get install -y libgtest-dev
+
+      - name: Run waterer display tests
+        run: |
+          cmake -S pico-client/waterer/tests -B build/waterer-tests
+          cmake --build build/waterer-tests
+          ctest --test-dir build/waterer-tests --output-on-failure
+
   build-docker:
     name: Build and Save Docker Image
     runs-on: ubuntu-latest
