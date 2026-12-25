@@ -25,8 +25,15 @@ extern log_lvl log_level;
 void print_log(log_lvl llvl, const char *fmt, va_list args);
 int set_log_lvl(log_lvl llvl);
 
-void log_crit(const char *fmt, ...);
-void log_err(const char *fmt, ...);
-void log_warn(const char *fmt, ...);
-void log_info(const char *fmt, ...);
-void log_debug(const char *fmt, ...);
+#if defined(__GNUC__) || defined(__clang__)
+#define LOGGER_PRINTF_FORMAT(format_index, first_argument) \
+  __attribute__((format(printf, format_index, first_argument)))
+#else
+#define LOGGER_PRINTF_FORMAT(format_index, first_argument)
+#endif
+
+void log_crit(const char *fmt, ...) LOGGER_PRINTF_FORMAT(1, 2);
+void log_err(const char *fmt, ...) LOGGER_PRINTF_FORMAT(1, 2);
+void log_warn(const char *fmt, ...) LOGGER_PRINTF_FORMAT(1, 2);
+void log_info(const char *fmt, ...) LOGGER_PRINTF_FORMAT(1, 2);
+void log_debug(const char *fmt, ...) LOGGER_PRINTF_FORMAT(1, 2);

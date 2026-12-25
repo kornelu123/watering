@@ -11,6 +11,7 @@
 #include "redis.c"
 #include "cloud.h"
 #include "logger.h"
+#include "telemetry.h"
 
 #ifndef API_KEY
   #error "API_KEY not defined"
@@ -222,14 +223,8 @@ cloud_post_telemetry(const uint64_t pico_id, uint16_t soil_moisture, uint8_t wat
     CURLcode result = CURLE_OK;
 
     char json_data[256];
-    snprintf(json_data, sizeof(json_data),
-        "{"
-        "\"device_id\": \"%08X%08X\","
-        "\"moisture_lvl\": %u,"
-        "\"battery_lvl\": %u,"
-        "\"water_lvl\": %u,"
-        "\"uptime\": %u"
-        "}", pico_id >> 32, pico_id, soil_moisture, battery_lvl, water_lvl, uptime);
+    format_telemetry_json(json_data, sizeof(json_data), pico_id, soil_moisture,
+                          water_lvl, battery_lvl, uptime);
 
     log_info("Posting: %s\n", json_data);
 
