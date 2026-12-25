@@ -1,5 +1,7 @@
 #!/bin/sh
 
-set -e
+set -eu
 
-sudo dd if=build/combined.uf2 of=/dev/sda oflag=sync status=progress
+PICOTOOL="${PICOTOOL:-picotool}"
+
+exec "$PICOTOOL" load -x build/combined.uf2 -f

@@ -20,7 +20,7 @@ int set_watering_time(uint32_t ms)
 {
   watering_time_calls++;
   last_watering_time = ms;
-  return 0;
+  return (ms == 0 || ms > MAX_WATERING_TIME_MS) ? -1 : 0;
 }
 
 void start_watering(void)
@@ -126,14 +126,19 @@ static void test_invalid_sentinels(void)
   packet_t out = {0};
   uint16_t out_len = 99;
 
-  in.header.length = sizeof(trigger_water_ctx_t);
-  in.data.trigger_water.time_ms = UINT32_MAX;
-  assert(trigger_water(&in, &out, &out_len) == ACK_PARAM_ERR);
+  const uint32_t invalid[] = {0, MAX_WATERING_TIME_MS + 1, UINT32_MAX};
 
-  in.header.length = sizeof(set_watering_time_t);
-  in.data.set_water.time_ms = UINT32_MAX;
-  assert(set_watering_time_cmd(&in, &out, &out_len) == ACK_PARAM_ERR);
+  reset_calls();
+  for (size_t i = 0; i < sizeof(invalid) / sizeof(invalid[0]); i++) {
+    in.header.length = sizeof(trigger_water_ctx_t);
+    in.data.trigger_water.time_ms = invalid[i];
+    assert(trigger_water(&in, &out, &out_len) == ACK_PARAM_ERR);
 
+    in.header.length = sizeof(set_watering_time_t);
+    in.data.set_water.time_ms = invalid[i];
+    assert(set_watering_time_cmd(&in, &out, &out_len) == ACK_PARAM_ERR);
+  }
+  assert(start_watering_calls == 0);
 }
 
 int main(void)

@@ -253,12 +253,11 @@ trigger_water(packet_t *in_packet, packet_t *out_packet, uint16_t *out_len)
 
   uint32_t time_ms = in_packet->data.trigger_water.time_ms;
 
-  if (time_ms == UINT32_MAX)
+  if (set_watering_time(time_ms) != 0)
   {
     return ACK_PARAM_ERR;
   }
-
-  set_watering_time(time_ms);
+  
   start_watering();
 
   *out_len = 0;
@@ -274,12 +273,10 @@ set_watering_time_cmd(packet_t *in_packet, packet_t *out_packet, uint16_t *out_l
 
   uint32_t time_ms = in_packet->data.set_water.time_ms;
 
-  if (time_ms == UINT32_MAX)
+  if (set_watering_time(time_ms) != 0)
   {
     return ACK_PARAM_ERR;
   }
-
-  set_watering_time(time_ms);
 
   *out_len = 0;
 
