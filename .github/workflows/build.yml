@@ -7,6 +7,23 @@ on:
     branches: ["master"]
 
 jobs:
+  test-bootloader:
+    name: Test Bootloader
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install GoogleTest
+        run: sudo apt-get update && sudo apt-get install -y libgtest-dev
+
+      - name: Run bootloader tests
+        run: |
+          cmake -S pico-client/bootloader/tests -B build/bootloader-tests
+          cmake --build build/bootloader-tests
+          ctest --test-dir build/bootloader-tests --output-on-failure
+
   test-displayer:
     name: Test Displayer Renderer
     runs-on: ubuntu-latest
