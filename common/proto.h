@@ -9,6 +9,7 @@
 #define HEADER_LEN                      sizeof(header_t)
 
 #define MAX_NAME_LEN                    0x20
+#define MAX_WATERING_TIME_MS            60000
 
 // Packet headers
 #define GET_WATERING_CTX_CMD            0x90
