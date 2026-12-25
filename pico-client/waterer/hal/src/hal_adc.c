@@ -5,6 +5,7 @@ void
 hal_adc_init(void)
 {
   adc_init();
+  adc_set_temp_sensor_enabled(true);
 }
 
 void

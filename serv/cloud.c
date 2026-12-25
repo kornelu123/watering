@@ -217,7 +217,7 @@ deinit_cloud_conn(void)
 // TODO: make more generic function, based probably on some defines, for now it's fine
 int
 cloud_post_telemetry(const uint64_t pico_id, uint16_t soil_moisture, uint8_t water_lvl,
-                     uint8_t battery_lvl, uint32_t uptime, uint16_t temperature)
+                     uint8_t battery_lvl, uint32_t uptime, int16_t temperature)
 {
     CURLcode result = CURLE_OK;
 
@@ -228,8 +228,9 @@ cloud_post_telemetry(const uint64_t pico_id, uint16_t soil_moisture, uint8_t wat
         "\"moisture_lvl\": %u,"
         "\"battery_lvl\": %u,"
         "\"water_lvl\": %u,"
-        "\"uptime\": %u"
-        "}", pico_id >> 32, pico_id, soil_moisture, battery_lvl, water_lvl, uptime);
+        "\"uptime\": %u,"
+        "\"temperature\": %d"
+        "}", pico_id >> 32, pico_id, soil_moisture, battery_lvl, water_lvl, uptime, temperature);
 
     log_info("Posting: %s\n", json_data);
 

@@ -93,7 +93,7 @@ typedef struct get_watering_ctx {
   uint8_t       water_lvl;
   uint8_t       battery_lvl;
   uint16_t      moisture_lvl;
-  uint16_t      temp_lvl;
+  uint16_t      temp_ccelc;
   uint32_t      uptime;
 } get_watering_ctx_t;
 

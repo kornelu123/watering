@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "hal_display.h"
@@ -10,7 +11,7 @@
 extern volatile bool new_data;
 extern uint8_t battery_level;
 extern uint8_t water_level;
-extern uint16_t temp_level;
+extern int16_t temp_level;
 extern uint16_t moist_level;
 
 typedef enum {
@@ -46,13 +47,16 @@ disp_task(void)
 
       clear_buffer();
       char buf[64];
+      const int temp_abs = abs(temp_level);
 
       snprintf(buf, sizeof(buf),
                "Battery: %d%%\n"
                "Water: %d%%\n"
-               "Temp: %u\n"
+               "Temp: %s%d.%d C\n"
                "CH0 Moist: %u",
-               battery_level, water_level, temp_level, moist_level);
+               battery_level, water_level,
+               temp_level < 0 ? "-" : "", temp_abs / 100, (temp_abs % 100) / 10,
+               moist_level);
       
       draw_string(5, 5, buf);
       draw_logo();
