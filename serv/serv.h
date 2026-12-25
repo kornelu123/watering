@@ -45,7 +45,7 @@ struct pico_ctx {
 
   get_watering_ctx_t watering_ctx;
 
-  uint8_t recv_buf[MAX_DATA_LEN];
+  uint8_t recv_buf[sizeof(packet_t) * 2];
   size_t  recv_len;
 
   uint32_t trigger_water_time_ms;
