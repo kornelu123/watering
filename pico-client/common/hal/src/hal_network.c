@@ -40,6 +40,8 @@ typedef struct {
 static net_client_t clients[MAX_CLIENTS];
 static uint8_t client_count = 0;
 
+extern task_ctx_t network_task_ctx;
+
 static void
 client_disconnected(net_client_t *client)
 {
@@ -56,6 +58,7 @@ client_disconnected(net_client_t *client)
   if (client->backoff_ms > MAX_BACKOFF_MS) {
     client->backoff_ms = MAX_BACKOFF_MS;
   }
+  enable_task(&network_task_ctx);
 }
 
 static void
@@ -202,9 +205,18 @@ client_step(net_client_t *client)
 static int
 network_task(void)
 {
+  bool all_connected = true;
+
   hal_network_lock();
   for (uint8_t i = 0; i < client_count; i++) {
     client_step(&clients[i]);
+    if (clients[i].state != NET_CONNECTED) {
+      all_connected = false;
+    }
+  }
+
+  if (all_connected) {
+    disable_task(&network_task_ctx);
   }
   hal_network_unlock();
 
