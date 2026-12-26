@@ -10,7 +10,7 @@
 volatile bool new_data;
 uint8_t battery_level;
 uint8_t water_level;
-uint16_t temp_level;
+int16_t temp_level;
 uint16_t moist_level;
 
 extern packet_t *rx_packet;
@@ -33,7 +33,7 @@ comm_task(void)
 
       battery_level = ctx.battery_lvl;
       water_level = ctx.water_lvl;
-      temp_level = ctx.temp_lvl;
+      temp_level = ctx.temp_ccelc;
       moist_level = ctx.moisture_lvl;
       new_data = true;
     }

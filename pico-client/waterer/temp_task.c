@@ -4,13 +4,15 @@
 
 #define TEMP_TASK_TIMEOUT_MS  2000
 #define TEMP_INPUT            4
+#define ADC_VREF              3.3f
+#define ADC_RANGE             4096
 
-static uint16_t temp_lvl;
+static uint16_t temp_ccelc;
 
 uint16_t
-get_temp_lvl(void)
+get_temp_ccelc(void)
 {
-  return temp_lvl;
+  return temp_ccelc;
 }
 
 int
@@ -24,7 +26,7 @@ temp_init(void)
 int
 temp_task(void)
 {
-  temp_lvl = hal_adc_read_channel(TEMP_INPUT);
+  temp_ccelc = hal_adc_read_channel(TEMP_INPUT);
 
   return TEMP_TASK_TIMEOUT_MS;  
 }
