@@ -1,10 +1,8 @@
 #include "hal_system.h"
 #include "hardware/watchdog.h"
-#include "hardware/timer.h"
 #include "hardware/irq.h"
 #include "pico/time.h"
 #include "pico/unique_id.h"
-#include "pico/sync.h"
 #include "pico/stdlib.h"
 
 extern volatile bool should_wake_up;
@@ -35,11 +33,7 @@ void
 hal_system_irq_init(void)
 {
   const uint32_t mask = 0x00000000 | (
-    (1 << 11) |               // DMA_IRQ_0    enabled
-    (1 << 12) |               // DMA_IRQ_1    enabled
-    (1 << 13) |               // IO_IRQ_BANK0 enabled
-    (1 << 14) |               // IO_IRQ_QSPI  enabled
-    (1 << 25)                 // RTC_IRQ      enabled
+    (1 << 13)                 // IO_IRQ_BANK0 enabled
   );
   irq_set_mask_enabled(mask, true);
 }
@@ -50,41 +44,16 @@ hal_system_get_time_us(void)
   return to_us_since_boot(get_absolute_time());
 }
 
-static void
-alarm_sleep_callback(uint alarm_id)
-{
-  hardware_alarm_set_callback(alarm_id, NULL);
-  hardware_alarm_unclaim(alarm_id);
-  should_wake_up = true;
-}
-
 void
 hal_system_sleep_until_us(uint64_t deadline_us)
 {
   absolute_time_t deadline = from_us_since_boot(deadline_us);
 
-  if (deadline <= get_absolute_time()) {
-    return;
+  while (!should_wake_up && !best_effort_wfe_or_timeout(deadline))
+  {
+    // Wait
   }
-
-  int alarm_num = hardware_alarm_claim_unused(true);
-  if (alarm_num >= 0) {
-    hardware_alarm_set_callback(alarm_num, alarm_sleep_callback);
-    hardware_alarm_set_target(alarm_num, deadline);
-
-    while(!should_wake_up)
-    {
-      __wfe();
-    }
-    should_wake_up = false;
-
-    hardware_alarm_unclaim(alarm_num);
-    }
-  else {
-    while (get_absolute_time() < deadline) {
-      tight_loop_contents();
-    }
-  }
+  should_wake_up = false;
 }
 
 void
