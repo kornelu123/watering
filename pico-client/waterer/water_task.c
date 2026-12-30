@@ -22,7 +22,12 @@ start_watering(void)
 int
 set_watering_time(uint32_t ms)
 {
-  ram_shared.watering_time = ms;
+  if (ms == 0 || ms > MAX_WATERING_TIME_MS) {
+    return -1;
+  }
+
+  ram_shared.watering_time = (uint16_t)ms;
+  return 0;
 }
 
 int
@@ -63,4 +68,4 @@ water_task(void)
   return 2900;
 }
 
-REGISTER_TASK("Watering task", -1, water_task, water_init, false);
+REGISTER_TASK("Watering task", 10, water_task, water_init, false);
