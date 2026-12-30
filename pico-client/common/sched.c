@@ -77,7 +77,7 @@ __run_sched(void)
         } else if (ret == -1) {
           disable_task(t);
         }
-        t->deadline = hal_system_get_time_us() + (t->timeout_ms * 1000);
+        t->deadline = hal_system_get_time_us() + ((uint64_t)t->timeout_ms * 1000);
       }
 
       if (t->deadline < min_deadline) {
