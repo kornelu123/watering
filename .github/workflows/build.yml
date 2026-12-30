@@ -8,15 +8,18 @@ on:
 
 jobs:
   test-displayer:
-    name: Test Displayer Renderer
+    name: Test Host Code
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Run displayer renderer tests
-        run: pico-client/displayer/tests/run.sh
+      - name: Install host test dependencies
+        run: sudo apt-get update && sudo apt-get install -y libgtest-dev
+
+      - name: Run host tests
+        run: tests/run.sh
 
   build-firmware:
     name: Build Firmware in Docker
