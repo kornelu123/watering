@@ -228,7 +228,7 @@ get_watering_ctx(packet_t *in_packet, packet_t *out_packet, uint16_t *out_len)
   out_packet->data.get_ctx.water_lvl = 0xA5;
   out_packet->data.get_ctx.battery_lvl = 0xA5;
   out_packet->data.get_ctx.moisture_lvl = get_moist_lvl();
-  out_packet->data.get_ctx.temp_lvl = get_temp_lvl();
+  out_packet->data.get_ctx.temp_ccelc = get_temp_ccelc();
   out_packet->data.get_ctx.uptime = (uint32_t)(hal_system_get_time_us() / 1000ULL);
 
   *out_len = sizeof(get_watering_ctx_t);
