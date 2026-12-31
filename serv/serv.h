@@ -59,7 +59,7 @@ extern pico_ctx_t *pico_ctxs;
 typedef int (*handle_packet)(packet_t *in_packet, pico_ctx_t *pico_ctx);
 
 int del_from_ctxs(const int fd);
-void add_to_ctxs(const int fd);
+int add_to_ctxs(const int fd);
 
 typedef struct intern_packet_t {
   int fd;
