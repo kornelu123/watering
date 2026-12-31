@@ -18,8 +18,7 @@ void
 enable_task(task_ctx_t *task) 
 {
   if (task) {
-    task->task_en = TASK_ENABLED;
-    task->deadline = hal_system_get_time_us();
+    task->pending = true;
     should_wake_up = true;
   }
 }
@@ -63,6 +62,12 @@ __run_sched(void)
     for (uint32_t i = 0; i < get_task_count(); i++) {
       task_ctx_t *t = tasks[i];
 
+      if (t->pending) {
+        t->pending = false;
+        t->task_en = TASK_ENABLED;
+        t->deadline = hal_system_get_time_us();
+      }
+
       if (t->task_en != TASK_ENABLED) {
         continue;
       }
@@ -74,7 +79,7 @@ __run_sched(void)
 
         if (ret > 0) {
           t->timeout_ms = (uint32_t)ret;
-        } else if (ret == -1) {
+        } else if (ret <= 0) {
           disable_task(t);
         }
         t->deadline = hal_system_get_time_us() + ((uint64_t)t->timeout_ms * 1000);

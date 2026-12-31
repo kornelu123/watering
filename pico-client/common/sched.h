@@ -22,6 +22,7 @@ typedef struct task_ctx {
   task_init_fn init;
 
   volatile uint8_t task_en;
+  volatile bool pending;
 } task_ctx_t;
 
 extern task_ctx_t *tasks[MAX_TASKS];
@@ -47,7 +48,8 @@ uint32_t get_task_count(void);
     .name = _name, \
     .realise = _task_fn, \
     .init = _init_fn, \
-    .task_en = _task_en \
+    .task_en = _task_en, \
+    .pending = false \
   }; \
   static void __attribute__((constructor)) _register_##_task_fn(void) { \
     add_task(&_task_fn##_ctx); \
