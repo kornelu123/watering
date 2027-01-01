@@ -10,6 +10,18 @@ validate_crc(watering_slot_t *slot)
   return (slot->crc == exp_crc);
 }
 
+static watering_slot_t *
+get_running_slot(void)
+{
+  const uint8_t slot_id = hal_memory_get_running_slot_id();
+
+  if (slot_id >= (sizeof(slots) / sizeof(slots[0]))) {
+    return slots[0];
+  }
+
+  return slots[slot_id];
+}
+
 int main();
 
 //****************************************************************************
@@ -39,11 +51,11 @@ int main(void)
 {
   hal_crc_init();
 
-  const uint8_t slot_id = hal_memory_get_running_slot_id();
+  watering_slot_t *slot = get_running_slot();
 
-  if (validate_crc(slots[slot_id])) {
+  if (validate_crc(slot)) {
     hal_crc_deinit();
-    hal_bootloader_jump_to_app(slots[slot_id]);
+    hal_bootloader_jump_to_app(slot);
   }
 
   return 0;

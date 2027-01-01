@@ -6,7 +6,8 @@
 int
 format_telemetry_json(char *output, size_t output_size, uint64_t pico_id,
                       uint16_t soil_moisture, uint8_t water_lvl,
-                      uint8_t battery_lvl, uint32_t uptime)
+                      uint8_t battery_lvl, uint32_t uptime,
+                      int16_t temperature)
 {
   return snprintf(output, output_size,
       "{"
@@ -14,6 +15,7 @@ format_telemetry_json(char *output, size_t output_size, uint64_t pico_id,
       "\"moisture_lvl\": %u,"
       "\"battery_lvl\": %u,"
       "\"water_lvl\": %u,"
-      "\"uptime\": %" PRIu32
-      "}", pico_id, soil_moisture, battery_lvl, water_lvl, uptime);
+      "\"uptime\": %" PRIu32 ","
+      "\"temperature\": %" PRId16
+      "}", pico_id, soil_moisture, battery_lvl, water_lvl, uptime, temperature);
 }
